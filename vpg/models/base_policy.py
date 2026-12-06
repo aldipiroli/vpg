@@ -16,7 +16,7 @@ class BasePolicy(BaseModel):
             nn.Linear(512, 128),
             nn.BatchNorm1d(128),
             nn.ReLU(),
-            nn.Linear(128, cfg.chunk_size * cfg.action_size),
+            nn.Linear(128, cfg.action_size),
         )
 
     def forward(self, x):

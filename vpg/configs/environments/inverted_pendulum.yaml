@@ -1,0 +1,3 @@
+_target_: vpg.engine.environments.inverted_pendulum.InvertedPendulum
+state_size: 4
+action_size: 1

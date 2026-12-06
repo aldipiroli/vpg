@@ -4,7 +4,6 @@ from abc import ABC, abstractmethod
 
 import torch
 from hydra.utils import get_class
-from torch.utils.data import DataLoader
 
 from vpg.utils import ml as ml_utils
 from vpg.utils.ckpt_handler import CheckpointManager
@@ -24,10 +23,8 @@ class TrainerBase(ABC):
         self.set_mixed_precision()
 
     def initialize(self):
-        # datasets
-        train_dataset = get_class(self.cfg.dataset._target_)(cfg=self.cfg.dataset, split="train", logger=self.logger)
-        val_dataset = get_class(self.cfg.dataset._target_)(cfg=self.cfg.dataset, split="val", logger=self.logger)
-        self.set_dataset(train_dataset, val_dataset)
+        env = get_class(self.cfg.environments._target_)(self.cfg.environments, self.logger)
+        self.set_environment(env)
 
         # models
         model = get_class(self.cfg.model._target_)(self.cfg.model, self.logger)
@@ -72,30 +69,6 @@ class TrainerBase(ABC):
         self.epoch = state["epoch"]
         self.total_iters_train = state["total_iters"]
 
-    def set_dataset(self, train_dataset, val_dataset):
-        self.train_dataset = train_dataset
-        self.val_dataset = val_dataset
-        self.train_loader = DataLoader(
-            self.train_dataset,
-            batch_size=self.cfg.optim.train_batch_size,
-            shuffle=True,
-            drop_last=True,
-            num_workers=self.cfg.optim.train_num_workers,
-            prefetch_factor=1 if self.cfg.optim.train_num_workers > 0 else None,
-            persistent_workers=False,
-        )
-        self.logger.info(f"Train Dataset: {self.train_dataset}")
-
-        self.val_loader = DataLoader(
-            self.val_dataset,
-            batch_size=self.cfg.optim.validation_batch_size,
-            shuffle=False,
-            drop_last=False,
-            num_workers=self.cfg.optim.val_num_workers,
-            persistent_workers=False,
-        )
-        self.logger.info(f"Val Dataset: {self.val_dataset}")
-
     def set_optimizer(self):
         optimizer = self.cfg.optim.optimizer
         lr = self.cfg.optim.lr
@@ -123,6 +96,10 @@ class TrainerBase(ABC):
 
         self.logger.info("Model:")
         ml_utils.count_model_params(self.model, self.logger)
+
+    def set_environment(self, env):
+        self.env = env
+        self.logger.info(f"Environment: {self.env}")
 
     def set_loss_function(self, loss_fn):
         self.loss_fn = loss_fn.to(self.device)
