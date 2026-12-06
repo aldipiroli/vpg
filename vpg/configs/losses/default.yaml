@@ -1,0 +1,2 @@
+_target_: vpg.losses.base_loss.BaseLoss
+weights: 1

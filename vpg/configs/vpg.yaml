@@ -1,0 +1,7 @@
+defaults:
+  - artifacts: default
+  - models@model: base_policy
+  - losses@loss: mse_loss
+  - metrics: default
+  - optim: default
+  - _self_
