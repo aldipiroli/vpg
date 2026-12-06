@@ -23,6 +23,7 @@ class TrainerBase(ABC):
         self.set_mixed_precision()
 
     def initialize(self):
+        # environment
         env = get_class(self.cfg.environments._target_)(self.cfg.environments, self.logger)
         self.set_environment(env)
 

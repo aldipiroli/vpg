@@ -15,3 +15,4 @@ grad_clip: 1.0
 save_ckpt_every: 1
 save_only_best: True
 experiment_log_frequency: 1
+random_seed: 42

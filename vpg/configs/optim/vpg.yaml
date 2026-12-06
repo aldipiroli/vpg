@@ -5,5 +5,6 @@ defaults:
 _target_: vpg.engine.train.train_policy.TrainPolicy
 
 epochs: 1000
+steps_per_epoch: 100
 train_batch_size: 512
 grad_accum_steps: 1
