@@ -58,9 +58,15 @@ class TrainPolicy(TrainerBase):
         return all_trajectories
 
     def fit_estimate(self, all_trajectories):
-        self.vpg(all_trajectories)
+        if self.cfg.optim.policy_type == "vpg":
+            self.vpg(all_trajectories)
+        elif self.cfg.optim.policy_type == "vpg_rtg":
+            self.vpg_rtg(all_trajectories)
+        else:
+            raise NotImplementedError
 
     def vpg(self, all_trajectories):
+        # Vanilla Policy Gradient
         self.model.eval()
         self.optimizer.zero_grad()
         tot_grad = 0
@@ -77,6 +83,30 @@ class TrainPolicy(TrainerBase):
         grad_approx = -tot_grad / len(all_trajectories)
         grad_approx.backward()
         return grad_approx
+
+    def vpg_rtg(self, all_trajectories):
+        # Vanilla Policy Gradient + reward to go
+        self.model.eval()
+        self.optimizer.zero_grad()
+        tot_grad = 0
+        for trajectory in all_trajectories:
+            grads = 0
+            all_rtg = self.compute_rtg(trajectory)
+            for t, (output, action) in enumerate(zip(trajectory["output"], trajectory["action"], strict=True)):
+                log_prob = self.model.evaluate_prob(output[:, 0], output[:, 1], action)
+                grads += log_prob * all_rtg[t]
+            tot_grad += grads
+        grad_approx = -tot_grad / len(all_trajectories)
+        grad_approx.backward()
+        return grad_approx
+
+    def compute_rtg(self, trajectory):
+        all_rtg = []
+        running_rtg = 0
+        for reward in trajectory["reward"][::-1]:
+            running_rtg = reward + self.cfg.optim.discount * running_rtg  # R_t = r_t + gamma*R_t+1
+            all_rtg.append(running_rtg)
+        return all_rtg[::-1]
 
     def improve_policy(self):
         self.optimizer.step()

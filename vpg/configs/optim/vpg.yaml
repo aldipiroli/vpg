@@ -7,3 +7,4 @@ _target_: vpg.engine.train.train_policy.TrainPolicy
 epochs: 10000
 N: 1000
 discount: 0.99
+policy_type: "vpg_rtg" # vpg, vpg_rtg, vpg_rtg_baseline
