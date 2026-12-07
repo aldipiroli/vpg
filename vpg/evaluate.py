@@ -7,7 +7,7 @@ import vpg.utils.misc as misc_utils
 
 
 def evaluate(args):
-    cfg, logger = misc_utils.run_initial_setup(args, prefix="eval")
+    cfg, logger = misc_utils.run_initial_setup(args, prefix="eval", set_seed=False)
     trainer = get_class(cfg.optim._target_)(cfg, logger)
     trainer.initialize()
     if args.ckpt is not None:

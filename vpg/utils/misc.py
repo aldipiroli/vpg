@@ -82,10 +82,11 @@ def set_random_seeds(seed=42):
         torch.mps.manual_seed(seed)
 
 
-def run_initial_setup(args, prefix=""):
+def run_initial_setup(args, prefix="", set_seed=True):
     overrides = getattr(args, "overrides", [])
     cfg = load_config(args.cfg_file, overrides=overrides)
-    set_random_seeds(cfg.get("seed", 42))
+    if set_seed:
+        set_random_seeds(cfg.get("seed", 42))
     cfg = make_artifacts_dirs(cfg, debug=args.debug, prefix=prefix)
     logger = get_logger(cfg.artifacts.folders["log"])
     if not args.debug:
