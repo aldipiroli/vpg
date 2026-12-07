@@ -16,7 +16,7 @@ class InvertedPendulum(BaseEnvironment):
         self.env = gym.wrappers.RecordVideo(env, video_folder=str(video_folder), name_prefix="policy")
 
     def reset(self):
-        state, _ = self.env.reset(seed=self.config.random_seed)
+        state, _ = self.env.reset()
         return state
 
     def step(self, action, only_terminated=False):
