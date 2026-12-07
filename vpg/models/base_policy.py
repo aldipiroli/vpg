@@ -1,3 +1,4 @@
+import torch
 import torch.nn as nn
 
 from vpg.models.base_model import BaseModel
@@ -22,5 +23,12 @@ class BasePolicy(BaseModel):
     def forward(self, x):
         b = x.shape[0]
         actions = self.model(x)
-        actions = actions.reshape(b, -1)
+        actions = actions.reshape(b, self.cfg.action_size)
         return actions
+
+    def sample_action(self, mean, std):
+        return torch.distributions.Normal(mean, torch.exp(std)).sample()
+
+    def evaluate_prob(self, mean, std, action):
+        dist = torch.distributions.Normal(mean, torch.exp(std))
+        return dist.log_prob(action)

@@ -1,45 +1,90 @@
-import gym_pusht
-import gymnasium as gym
+import torch
 
 from vpg.engine.train.trainer_base import TrainerBase
+from vpg.utils.ml import to_device
 
 
 class TrainPolicy(TrainerBase):
-    def __init__(self, cfg, logger):
-        super().__init__(cfg, logger)
-        self.env = gym.make("gym_pusht/PushT-v0", obs_type="state", render_mode=None)
-        self.logger.info(f"Loaded {self.env}, {gym_pusht}")
-
     def train(self):
         self.logger.info("Started training..")
         start_epoch = self.epoch
         for epoch in range(start_epoch, self.cfg.optim.epochs):
             self.epoch = epoch
-            self.train_one_epoch()
-            self.evaluate_and_save(epoch)
-        self.env.close()
+            all_trajectories = self.run_policy()
+            self.fit_estimate(all_trajectories)
+            self.improve_policy()
+            self.save_checkpoint()
         self.exp_logger.close()
 
-    def evaluate_and_save(self, epoch):
-        if epoch % 100 == 0:
-            self.evaluate_one_epoch()
-            self.save_checkpoint()
-            self.model.train()
+    def prepare_state(self, x):
+        # np to cuda
+        param = next(self.model.parameters(), None)
+        if not isinstance(x, torch.Tensor):
+            x = torch.as_tensor(x, dtype=param.dtype)
+        x = to_device(x)
 
-    def train_one_epoch(self, mode="train"):
-        self.model.train()
-        # pbar = tqdm(total=self.cfg.optim.steps_per_epoch, desc=mode)
-        # state = self.env.reset()
-        # for _batch_idx in pbar:
-        #     with self.autocast():
-        #         self.env.step()
-        #         state = state.to(self.device)
-        #         actions = actions.to(self.device)
-        #         pred = self.model(state)
-        #     loss, loss_dict = self.loss_fn(pred, actions)
-        #     self.exp_logger.write_dict(loss_dict, self.total_iters_train, prefix=mode)
-        #     self.optimize_step(loss)
-        #     self.update_pbar(pbar, mode, loss)
-        #     self.exp_logger.write_float(self.get_lr(), self.total_iters_train, f"{mode}/lr")
-        #     self.total_iters_train += 1
-        # self.exp_logger.write_float(self.get_epoch_time(), self.epoch, f"{mode}/epoch_time")
+        # batch
+        x = x.unsqueeze(0)
+        return x
+
+    def prepare_action(self, action):
+        if isinstance(action, torch.Tensor):
+            action = action.detach().cpu().numpy()
+        action = action.reshape(-1)
+        return action
+
+    def store_trajectory(self, trajectory, state, output, action, reward):
+        trajectory["state"].append(state)
+        trajectory["output"].append(output)
+        trajectory["action"].append(action)
+        trajectory["reward"].append(reward)
+        return trajectory
+
+    def run_policy(self):
+        self.model.eval()
+        all_trajectories = []
+        for _ in range(self.cfg.optim.N):
+            trajectory = {"state": [], "output": [], "action": [], "reward": []}
+            state = self.env.reset()
+            done = False
+            while not done:
+                output = self.model(self.prepare_state(state))
+                action = self.model.sample_action(output[:, 0], output[:, 1])
+                next_state, reward, done = self.env.step(self.prepare_action(action))
+                trajectory = self.store_trajectory(trajectory, state, output, action, reward)
+                state = next_state
+            all_trajectories.append(trajectory)
+        self.compute_rollout_stats(all_trajectories)
+        return all_trajectories
+
+    def fit_estimate(self, all_trajectories):
+        self.vpg(all_trajectories)
+
+    def vpg(self, all_trajectories):
+        self.model.eval()
+        self.optimizer.zero_grad()
+        tot_grad = 0
+        for trajectory in all_trajectories:
+            grads = 0
+            rewards = 0
+            for t, (output, action, reward) in enumerate(
+                zip(trajectory["output"], trajectory["action"], trajectory["reward"], strict=True)
+            ):
+                log_prob = self.model.evaluate_prob(output[:, 0], output[:, 1], action)
+                grads += log_prob
+                rewards += torch.pow(self.cfg.optim.discount, torch.tensor(t)) * reward
+            tot_grad += grads * rewards
+        grad_approx = -tot_grad / len(all_trajectories)
+        grad_approx.backward()
+        return grad_approx
+
+    def improve_policy(self):
+        self.optimizer.step()
+
+    def compute_rollout_stats(self, all_trajectories):
+        states_visited = 0
+        for trajectory in all_trajectories:
+            states_visited += len(trajectory["state"])
+        rollout_stats = {"states_visited": states_visited / len(all_trajectories)}
+        self.exp_logger.write_dict(rollout_stats, self.epoch, prefix="rollout_stats")
+        print("rollout_stats", rollout_stats)

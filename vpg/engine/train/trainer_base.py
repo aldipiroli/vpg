@@ -1,6 +1,5 @@
 import math
 import time
-from abc import ABC, abstractmethod
 
 import torch
 from hydra.utils import get_class
@@ -10,7 +9,7 @@ from vpg.utils.ckpt_handler import CheckpointManager
 from vpg.utils.exp_logger import ExperimentLogger
 
 
-class TrainerBase(ABC):
+class TrainerBase:
     def __init__(self, cfg, logger):
         self.cfg = cfg
         self.logger = logger
@@ -139,21 +138,3 @@ class TrainerBase(ABC):
 
     def get_lr(self):
         return self.optimizer.param_groups[0]["lr"]
-
-    def train(self):
-        self.logger.info("Started training..")
-        start_epoch = self.epoch
-        for epoch in range(start_epoch, self.cfg.optim.epochs):
-            self.epoch = epoch
-            self.train_one_epoch()
-            self.evaluate_one_epoch()
-            self.save_checkpoint()
-        self.exp_logger.close()
-
-    @abstractmethod
-    def train_one_epoch(self):
-        pass
-
-    @abstractmethod
-    def evaluate_one_epoch(self):
-        pass

@@ -1,4 +1,6 @@
-from vpg.engine.environments.base_environment import BaseEnvironment
+import gymnasium as gym
+
+from vpg.engine.envirements.base_envirements import BaseEnvironment
 
 
 class InvertedPendulum(BaseEnvironment):
@@ -6,9 +8,10 @@ class InvertedPendulum(BaseEnvironment):
         super().__init__(config, logger)
         self.config = config
         self.logger = logger
+        self.env = gym.make("InvertedPendulum-v5", reset_noise_scale=0.1)
 
     def reset(self):
-        state, _ = self.env.reset(seed=self.config.optim.random_seed)
+        state, _ = self.env.reset(seed=self.config.random_seed)
         return state
 
     def step(self, action):
