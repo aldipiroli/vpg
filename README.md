@@ -22,4 +22,5 @@ uv run vpg/evaluate.py vpg/configs/vpg.yaml --ckpt path/to/ckpt
 ```
 
 ### Qualitative Results
+
 https://github.com/user-attachments/assets/7525dafe-adb9-48ec-8186-061fc717b78b
